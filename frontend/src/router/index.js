@@ -51,6 +51,16 @@ const routes = [
     name: 'ActiveAdvices',
     component: () => import('../views/ActiveAdvices.vue'),
   },
+  {
+    path: '/chat-history',
+    name: 'ChatHistory',
+    component: () => import('../views/ChatHistory.vue'),
+  },
+  {
+    path: '/backtest',
+    name: 'Backtest',
+    component: () => import('../views/Backtest.vue'),
+  },
 ]
 
 const router = createRouter({

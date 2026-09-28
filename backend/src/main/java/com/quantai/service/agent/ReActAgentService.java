@@ -442,9 +442,9 @@ public class ReActAgentService {
                     Object confidence = map.get("confidence");
                     if (confidence != null) {
                         String c = confidence.toString();
-                        if ("HIGH".equals(c)) sb.append("（信心高）");
-                        else if ("MEDIUM".equals(c)) sb.append("（信心中）");
-                        else sb.append("（信心低）");
+                        if ("HIGH".equals(c)) sb.append(" — 多维度数据强烈支持");
+                        else if ("MEDIUM".equals(c)) sb.append(" — 有明确依据，但部分数据缺失");
+                        else sb.append(" — 数据不足，仅供参考");
                     }
                 }
 

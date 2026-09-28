@@ -44,6 +44,10 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true,
       },
+      '/api/stock/quote': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
       '/api/index': {
         target: 'http://localhost:5000',
         changeOrigin: true,

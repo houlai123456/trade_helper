@@ -9,7 +9,7 @@ spring:
     url: jdbc:mysql://localhost:3306/trading_helper?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${MYSQL_USERNAME:trade_user}
-    password: ${MYSQL_PASSWORD:your_password_here}
+    password: ${MYSQL_PASSWORD:}
   sql:
     init:
       mode: never  # 改为 never，避免每次启动都重新执行 schema.sql
@@ -48,7 +48,7 @@ spring:
   ai:
     openai:
       base-url: https://api.deepseek.com
-      api-key: ${DEEPSEEK_API_KEY:your_deepseek_key}
+      api-key: ${DEEPSEEK_API_KEY:}
       chat:
         options:
           model: deepseek-chat

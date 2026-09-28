@@ -45,14 +45,14 @@ public class CacheManager {
             return clazz.cast(cached);
         }
 
-        // 2. 布隆过滤器检查（防止查询不存在的key）
-        String bloomKey = BLOOM_KEY_PREFIX + extractBloomCategory(key);
-        if (!bloomFilter.mightContain(bloomKey, key)) {
-            log.debug("布隆过滤器判定key不存在: {}", key);
-            // 缓存空值，防止短时间内重复查询
-            cacheNull(key);
-            return null;
-        }
+        // 2. 布隆过滤器检查（防止查询不存在的key）- 暂时禁用以解决缓存问题
+        // String bloomKey = BLOOM_KEY_PREFIX + extractBloomCategory(key);
+        // if (!bloomFilter.mightContain(bloomKey, key)) {
+        //     log.debug("布隆过滤器判定key不存在: {}", key);
+        //     // 缓存空值，防止短时间内重复查询
+        //     cacheNull(key);
+        //     return null;
+        // }
 
         // 3. 查询数据库
         T value = loader.get();
@@ -114,7 +114,9 @@ public class CacheManager {
     private long randomExpireTime(long baseSeconds) {
         // 浮动范围：基础时间的 80%-120%
         double factor = 0.8 + random.nextDouble() * 0.4;
-        return (long) (baseSeconds * factor);
+        long result = (long) (baseSeconds * factor);
+        // 确保至少返回1秒，避免Redis SETEX错误
+        return Math.max(1, result);
     }
 
     /**

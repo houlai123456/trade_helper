@@ -37,15 +37,7 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/api/auth/**",
-                    "/api/health",
-                    "/actuator/**",
-                    "/ws/**",
-                    "/error",
-                    "/api/agent/**"  // 临时开放Agent接口用于测试
-                ).permitAll()
-                .anyRequest().authenticated()
+                .anyRequest().permitAll()  // 单用户模式：允许所有请求
             )
             .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

@@ -167,7 +167,6 @@ import { ref, nextTick, computed, onMounted } from 'vue'
 import { UploadFilled, Delete, CopyDocument, Promotion, Check, Close } from '@element-plus/icons-vue'
 import { marked } from 'marked'
 import axios from 'axios'
-import { parseTradeIntent, executeTrade } from '@/api/trade-agent.js'
 import { reactAgent } from '@/api/ai'
 
 // 安全渲染 markdown（只允许安全的 HTML 标签）
@@ -233,28 +232,7 @@ async function sendMessage() {
   inputText.value = ''
   scrollToBottom()
 
-  // ===== 第一步：检查是否为交易指令 =====
-  try {
-    const parseRes = await parseTradeIntent(text)
-    const intent = parseRes.data || parseRes
-
-    if (intent && intent.trade) {
-      messages.value.push({
-        role: 'assistant',
-        type: 'trade-confirm',
-        intent: intent,
-        content: '',
-      })
-      loading.value = false
-      scrollToBottom()
-      return // 不继续走RAG
-    }
-  } catch (e) {
-    // 交易解析失败，正常走RAG
-    console.debug('交易指令解析跳过:', e.message)
-  }
-
-  // ===== 1.5 检测是否为股票分析问题，走 ReAct Agent =====
+  // ===== 检测是否为股票分析问题，走 ReAct Agent =====
   const stockPattern = /(分析|走势|行情|\d{6}[A-Za-z]?|资金流向|K线|技术面|基本面|买卖建议)/
   if (stockPattern.test(text)) {
     try {
@@ -273,15 +251,15 @@ async function sendMessage() {
     }
   }
 
-  // ===== 第二步：不是交易指令，走RAG对话 =====
+  // ===== 第二步：走AI聊天流式接口 =====
   const msgIdx = messages.value.length
   messages.value.push({ role: 'assistant', content: '', sources: [] })
 
   try {
-    const resp = await fetch('/api/rag/ask/stream', {
+    const resp = await fetch('/api/ai/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: text, history }),
+      body: JSON.stringify({ message: text }),
     })
 
     if (!resp.ok || !resp.body) {
@@ -301,30 +279,31 @@ async function sendMessage() {
       buffer = lines.pop() || ''
 
       for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const payload = line.slice(6)
+        if (!line.startsWith('data:')) continue
+        const payload = line.slice(5)
         if (payload.trim() === '') continue
         try {
-          const evt = JSON.parse(payload)
-          if (evt.type === 'answer') {
-            messages.value[msgIdx].content += evt.content
+          const chunk = JSON.parse(payload)
+          // 从Spring AI的ChatResponse中提取文本
+          const text = chunk.result?.output?.content || chunk.result?.output?.text || ''
+          if (text) {
+            messages.value[msgIdx].content += text
             scrollToBottom()
-          } else if (evt.type === 'sources') {
-            messages.value[msgIdx].sources = evt.sources || []
           }
-        } catch { /* skip malformed */ }
+        } catch (e) {
+          console.debug('SSE解析跳过:', e)
+        }
       }
     }
   } catch (e) {
-    messages.value.pop()
+    console.error('AI流式聊天失败:', e)
+    // Fallback到非流式接口
     try {
-      const res = await axios.post('/api/rag/ask', { question: text, history }, { timeout: 60000 })
-      const data = res.data?.data || res.data
-      const reply = data.answer || data.response || '无法获取回答'
-      const sources = data.sources || []
-      messages.value.push({ role: 'assistant', content: reply, sources })
+      const res = await axios.post('/api/ai/chat', { message: text }, { timeout: 30000 })
+      const data = res.data || {}
+      messages.value[msgIdx].content = data.response || '无法获取回答'
     } catch (e2) {
-      messages.value.push({ role: 'assistant', content: '抱歉，暂时无法获取回答，请稍后重试。', sources: [] })
+      messages.value[msgIdx].content = '抱歉，AI服务暂时不可用，请稍后重试。'
     }
   } finally {
     if (messages.value[msgIdx] && !messages.value[msgIdx].content) {

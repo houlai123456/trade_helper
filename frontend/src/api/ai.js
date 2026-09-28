@@ -39,15 +39,33 @@ export function analyzeStockJava(code) {
 
 // 多Agent协同分析
 export function agentCollaborate(stockCode, newsTitle = '', newsContent = '') {
-  return request.post('/agent/collaborate', { stockCode, newsTitle, newsContent })
+  return request.post('/agent/analyze', {
+    message: `请从基本面、技术面、情绪面、风险四个维度完整分析股票 ${stockCode} 的投资价值，并给出明确的买卖建议`,
+    stockCode
+  }, { timeout: 300000 })
 }
 
 // ReAct Agent 自主分析
-export function reactAgent(message) {
-  return request.post('/agent/react', { message }, { timeout: 60000 })
+export function reactAgent(message, sessionId = null) {
+  return request.post('/agent/react', { message, sessionId }, { timeout: 60000 })
 }
 
 // 智能分析（自动选模式：Plan-and-Execute 或 ReAct）
-export function smartAnalyze(message) {
-  return request.post('/agent/analyze', { message }, { timeout: 300000 })
+export function smartAnalyze(message, sessionId = null) {
+  return request.post('/agent/analyze', { message, sessionId }, { timeout: 300000 })
+}
+
+// RAG 向量库状态
+export function getRagInfo() {
+  return request.get('/rag/info')
+}
+
+// RAG 按文档+页码回读原文
+export function readRagPage(docId, page) {
+  return request.get('/rag/page', { params: { docId, page } })
+}
+
+// RAG 抽取表格内容
+export function extractRagTable(docId, page) {
+  return request.get('/rag/table', { params: { docId, page } })
 }

@@ -161,60 +161,6 @@
       </el-table>
     </el-card>
 
-    <!-- ===== AI财报解读 ===== -->
-    <el-card class="card" style="margin-top: 16px" v-if="!isIndex">
-      <template #header>
-        <div class="agent-header">
-          <span>AI 财报解读</span>
-          <div class="finance-header-btns">
-            <el-button type="primary" size="small" @click="runFinanceAnalysis" :loading="financeLoading" :disabled="financeLoading">
-              {{ financeReport ? '重新解读' : '开始分析' }}
-            </el-button>
-            <el-popover placement="bottom" :width="360" trigger="click" @show="compareReport = ''">
-              <template #reference>
-                <el-button size="small" :disabled="!financeReport">对比分析</el-button>
-              </template>
-              <div style="margin-bottom: 12px; font-size: 13px; color: #606266">
-                选择对标股票，AI 将从营收、利润、ROE、负债率等维度进行对比
-              </div>
-              <el-autocomplete
-                v-model="compareCode"
-                :fetch-suggestions="searchStockCompare"
-                :trigger-on-focus="false"
-                placeholder="输入股票代码或名称"
-                style="width: 100%; margin-bottom: 10px"
-                clearable
-                @select="(item) => compareCode = item.code"
-              >
-                <template #default="{ item }">
-                  <span style="font-weight:600;font-family:monospace">{{ item.code }}</span>
-                  <span style="margin-left:8px;color:#606266">{{ item.name }}</span>
-                </template>
-              </el-autocomplete>
-              <el-button type="primary" size="small" @click="runCompare" :loading="compareLoading" :disabled="!compareCode" style="width: 100%">
-                {{ compareReport ? '重新对比' : '开始对比' }}
-              </el-button>
-              <div v-if="compareReport" class="compare-result" style="margin-top:12px;max-height:400px;overflow-y:auto">
-                <div v-html="renderMarkdown(compareReport)" style="font-size:13px;line-height:1.7"></div>
-              </div>
-            </el-popover>
-          </div>
-        </div>
-      </template>
-
-      <div v-if="!financeReport && !financeLoading" class="agent-placeholder">
-        <span>基于最近几个报告期的财务数据，AI 将从营收利润、盈利能力、财务健康度、现金流、运营效率等维度进行基本面解读</span>
-      </div>
-
-      <div v-if="financeLoading" class="finance-loading" v-loading="true" element-loading-text="AI正在解读财报数据，请耐心等待...">
-        <div style="height: 80px"></div>
-      </div>
-
-      <div v-if="financeReport && !financeLoading" class="finance-report">
-        <div class="report-content" v-html="renderMarkdown(financeReport)"></div>
-      </div>
-    </el-card>
-
     <!-- ===== 多Agent一键分析 ===== -->
     <AICollaboration :stock-code="code" />
 
@@ -232,7 +178,7 @@ import { useRoute } from 'vue-router'
 import { Star, StarFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { getQuote, getKline, getWatchlist, addWatchlist, removeWatchlist, getIndexQuote, getIndexKline, getIntraday, getIndexIntraday, getFundFlow, getBidAsk, getFinanceAnalysis, getFinanceCompare, searchStock } from '../api/stock'
+import { getQuote, getKline, getWatchlist, addWatchlist, removeWatchlist, getIndexQuote, getIndexKline, getIntraday, getIndexIntraday, getFundFlow, getBidAsk, searchStock } from '../api/stock'
 import { useStockStore } from '../stores/stock'
 import { placeOrder } from '../api/trade'
 import { createWebSocket } from '../utils/websocket'
@@ -262,11 +208,6 @@ const isWatchlisted = ref(false)
 const tradeForm = ref({ quantity: 100, price: null })
 const buying = ref(false)
 const selling = ref(false)
-const financeReport = ref('')
-const financeLoading = ref(false)
-const compareCode = ref('')
-const compareReport = ref('')
-const compareLoading = ref(false)
 
 const fundRows = [
   { type: '主力', key: '主力' },
@@ -486,43 +427,6 @@ async function handleSell() {
     if (e !== 'cancel') ElMessage.error(e.message || e || '挂单失败')
   } finally {
     selling.value = false
-  }
-}
-
-async function runFinanceAnalysis() {
-  financeLoading.value = true
-  financeReport.value = ''
-  try {
-    const res = await getFinanceAnalysis(code.value)
-    financeReport.value = res.report || 'AI 未能生成解读报告，请稍后重试。'
-  } catch (e) {
-    console.error('财报解读失败', e)
-    financeReport.value = '解读失败：' + (e.message || '网络错误，请稍后重试。')
-  } finally {
-    financeLoading.value = false
-  }
-}
-
-async function searchStockCompare(query, cb) {
-  if (!query.trim()) { cb([]); return }
-  try {
-    const data = await searchStock(query)
-    const list = Array.isArray(data) ? data : (data.data || [])
-    cb(list.map(r => ({ ...r, value: `${r.code} ${r.name}` })))
-  } catch (e) { cb([]) }
-}
-
-async function runCompare() {
-  if (!compareCode.value.trim()) return
-  compareLoading.value = true
-  compareReport.value = ''
-  try {
-    const res = await getFinanceCompare(code.value, compareCode.value.trim())
-    compareReport.value = res.report || '对比分析生成失败，请稍后重试。'
-  } catch (e) {
-    compareReport.value = '对比失败：' + (e.message || '网络错误。')
-  } finally {
-    compareLoading.value = false
   }
 }
 

@@ -84,37 +84,43 @@ class MultiSourceManager:
         return None
 
     def _get_quote_from_akshare(self, stock_code: str) -> Optional[Dict[str, Any]]:
-        """从AKShare获取实时行情"""
+        """从AKShare获取实时行情（使用缓存数据，避免重复拉取全部A股）"""
         try:
-            import akshare as ak
+            # 直接使用data_service.py中已缓存的股票列表
+            from data_service import get_stock_list
+            df = get_stock_list()
 
-            # AKShare实时行情接口
-            df = ak.stock_zh_a_spot_em()
+            if df.empty:
+                logger.warning("缓存的股票列表为空")
+                return None
 
-            # 查找目标股票
+            # 去掉sh/sz前缀查找
             code_clean = stock_code.replace("sh", "").replace("sz", "")
+
+            # 按"代码"字段查找
             stock_data = df[df['代码'] == code_clean]
 
             if stock_data.empty:
+                logger.debug(f"缓存中未找到股票代码: {code_clean}")
                 return None
 
             row = stock_data.iloc[0]
             return {
                 "code": stock_code,
-                "name": str(row.get('名称', '')),
-                "price": float(row.get('最新价', 0)),
-                "change": float(row.get('涨跌额', 0)),
-                "change_percent": float(row.get('涨跌幅', 0)),
-                "volume": float(row.get('成交量', 0)),
-                "amount": float(row.get('成交额', 0)),
-                "open": float(row.get('今开', 0)),
-                "high": float(row.get('最高', 0)),
-                "low": float(row.get('最低', 0)),
-                "pre_close": float(row.get('昨收', 0)),
-                "source": "akshare"
+                "name": str(row['名称']),
+                "price": float(row['最新价']) if pd.notna(row['最新价']) else 0.0,
+                "change": float(row['涨跌额']) if pd.notna(row['涨跌额']) else 0.0,
+                "change_percent": float(row['涨跌幅']) if pd.notna(row['涨跌幅']) else 0.0,
+                "volume": float(row['成交量']) if pd.notna(row['成交量']) else 0.0,
+                "amount": float(row['成交额']) if pd.notna(row['成交额']) else 0.0,
+                "open": float(row['今开']) if pd.notna(row['今开']) else 0.0,
+                "high": float(row['最高']) if pd.notna(row['最高']) else 0.0,
+                "low": float(row['最低']) if pd.notna(row['最低']) else 0.0,
+                "pre_close": float(row['昨收']) if pd.notna(row['昨收']) else 0.0,
+                "source": "akshare_cached"
             }
         except Exception as e:
-            logger.error(f"AKShare获取行情异常: {e}")
+            logger.error(f"从缓存获取行情异常: {e}", exc_info=True)
             return None
 
     def _get_quote_from_ashare(self, stock_code: str) -> Optional[Dict[str, Any]]:

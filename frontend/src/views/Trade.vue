@@ -41,6 +41,8 @@
             style="width: 260px"
             clearable
             @select="(item) => { tradeForm.code = item.code; loadQuoteForForm(item.code) }"
+            @blur="handleCodeBlur"
+            @keyup.enter="handleCodeEnter"
           >
             <template #default="{ item }">
               <span class="search-code">{{ item.code }}</span>
@@ -425,6 +427,20 @@ async function handleCancelOrder(id) {
     if (e !== 'cancel') ElMessage.error(e.message || e || '撤单失败')
   } finally {
     cancelLoadingId.value = null
+  }
+}
+
+function handleCodeBlur() {
+  const code = tradeForm.value.code.trim()
+  if (code && code.length === 6) {
+    loadQuoteForForm(code)
+  }
+}
+
+function handleCodeEnter() {
+  const code = tradeForm.value.code.trim()
+  if (code && code.length === 6) {
+    loadQuoteForForm(code)
   }
 }
 

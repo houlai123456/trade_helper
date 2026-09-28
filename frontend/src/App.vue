@@ -5,7 +5,7 @@
       <div class="logo">
         <span class="logo-icon">T</span>
         <span class="logo-text">Trade Agent</span>
-        <span class="logo-sub">A股智能交易助手</span>
+        <span class="logo-sub">股票智能分析助手</span>
       </div>
       <el-menu
         :default-active="currentRoute"

@@ -63,11 +63,12 @@ public class NewsServiceImpl implements NewsService {
             }
             try {
                 newsMapper.insert(news);
-                // 异步做AI情感分析，不阻塞API返回
+                // 立即进行AI情感分析（前3条同步，其余异步）
                 if (StrUtil.isNotBlank(news.getTitle())) {
                     final News saved = newsMapper.selectById(news.getId());
                     if (saved != null) {
-                        CompletableFuture.runAsync(() -> {
+                        // 前3条新闻同步分析，确保用户看到的新闻有情绪标签
+                        if (i < 3) {
                             try {
                                 String result = aiAnalysisService.analyzeSentiment(saved.getTitle(), saved.getContent());
                                 if (StrUtil.isNotBlank(result)) {
@@ -85,7 +86,28 @@ public class NewsServiceImpl implements NewsService {
                             } catch (Exception e) {
                                 log.warn("AI情感分析失败 newsId={}, title={}", saved.getId(), StrUtil.sub(saved.getTitle(), 0, 30), e);
                             }
-                        });
+                        } else {
+                            // 其余新闻异步分析
+                            CompletableFuture.runAsync(() -> {
+                                try {
+                                    String result = aiAnalysisService.analyzeSentiment(saved.getTitle(), saved.getContent());
+                                    if (StrUtil.isNotBlank(result)) {
+                                        cn.hutool.json.JSONObject json = cn.hutool.json.JSONUtil.parseObj(result);
+                                        saved.setSentiment(json.getStr("sentiment", "NEUTRAL"));
+                                        saved.setSentimentScore(json.getDouble("score", 0.0));
+                                        if (json.containsKey("summary")) {
+                                            saved.setSummary(json.getStr("summary"));
+                                        }
+                                        if (json.containsKey("affected_stocks")) {
+                                            saved.setAffectedStocks(json.getJSONArray("affected_stocks").toString());
+                                        }
+                                        newsMapper.updateById(saved);
+                                    }
+                                } catch (Exception e) {
+                                    log.warn("AI情感分析失败 newsId={}, title={}", saved.getId(), StrUtil.sub(saved.getTitle(), 0, 30), e);
+                                }
+                            });
+                        }
                     }
                 }
             } catch (Exception ignored) {}

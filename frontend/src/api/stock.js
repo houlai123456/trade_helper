@@ -16,9 +16,52 @@ export function searchStock(keyword) {
   return searchRequest.get('/stock/search', { params: { keyword } })
 }
 
-// 获取实时行情（Java→Python链路，超时30秒）
+// 股票代码规范化：添加市场前缀
+function normalizeStockCode(code) {
+  if (!code) return code
+  code = code.trim()
+  // 已有前缀，直接返回
+  if (code.startsWith('sh') || code.startsWith('sz')) return code
+  // 6位数字代码，根据首位判断市场
+  if (/^\d{6}$/.test(code)) {
+    // 6开头 → 上海主板
+    if (code.startsWith('6')) return 'sh' + code
+    // 0开头 → 深圳主板
+    if (code.startsWith('0')) return 'sz' + code
+    // 3开头 → 创业板
+    if (code.startsWith('3')) return 'sz' + code
+    // 其他默认深圳
+    return 'sz' + code
+  }
+  return code
+}
+
+// 获取实时行情（Python数据服务，使用查询参数）
 export function getQuote(code) {
-  return request.get(`/stock/quote/${code}`, { timeout: 30000 })
+  const normalizedCode = normalizeStockCode(code)
+  return request.get('/stock/quote', {
+    params: { codes: normalizedCode },
+    timeout: 30000
+  }).then(res => {
+    // Python返回 {success: true, data: [...]}，取第一个
+    if (res.data && res.data.length > 0) {
+      const stock = res.data[0]
+      return {
+        name: stock.name,
+        code: stock.code,
+        currentPrice: stock.current_price,
+        changePercent: stock.change_percent,
+        changeAmount: stock.change_amount,
+        openPrice: stock.open_price,
+        yesterdayClose: stock.yesterday_close,
+        highPrice: stock.high_price,
+        lowPrice: stock.low_price,
+        volume: stock.volume,
+        amount: stock.amount,
+      }
+    }
+    return null
+  })
 }
 
 // 批量获取行情

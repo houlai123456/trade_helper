@@ -238,36 +238,13 @@ def stock_search():
 @app.route("/api/stock/quote", methods=["GET"])
 @rate_limit
 def stock_quote():
-    """获取实时行情（支持多数据源故障切换）"""
+    """获取实时行情（直接从缓存返回，避免每次调用AKShare）"""
     if not is_cache_ready():
         return jsonify({"success": False, "error": "数据加载中，请稍后重试", "data": []}), 503
     codes_param = request.args.get("codes", "")
     codes = [c.strip() for c in codes_param.split(",") if c.strip()] if codes_param else []
 
-    # 如果指定了股票代码，使用多数据源管理器（支持故障切换）
-    if codes:
-        manager = get_manager()
-        results = []
-        for code in codes:
-            quote_data = manager.get_quote(code)
-            if quote_data:
-                results.append({
-                    "code": quote_data["code"],
-                    "name": quote_data["name"],
-                    "current_price": quote_data["price"],
-                    "open_price": quote_data["open"],
-                    "yesterday_close": quote_data["pre_close"],
-                    "high_price": quote_data["high"],
-                    "low_price": quote_data["low"],
-                    "volume": quote_data["volume"],
-                    "amount": quote_data["amount"],
-                    "change_percent": quote_data["change_percent"],
-                    "change_amount": quote_data["change"],
-                    "data_source": quote_data.get("source", "unknown")  # 标注数据来源
-                })
-        return jsonify({"success": True, "data": results})
-
-    # 如果未指定股票代码，返回缓存的全部行情（AKShare）
+    # 获取缓存的股票列表
     df = get_stock_list()
     if df.empty:
         return jsonify({"success": False, "error": "未获取到数据", "data": []})
@@ -275,13 +252,18 @@ def stock_quote():
     results = []
     for _, row in df.iterrows():
         raw_code = str(row.get("代码", ""))
-        code = strip_exchange(raw_code)
 
-        if codes and raw_code not in codes and code not in codes:
-            continue
+        # 如果指定了codes参数，只返回匹配的股票
+        if codes:
+            # 统一去掉前缀后比较（DataFrame中的"代码"字段可能是纯数字）
+            code_clean = strip_exchange(raw_code)
+            codes_clean = [strip_exchange(c) for c in codes]
+            if code_clean not in codes_clean:
+                continue
 
+        # 返回时使用原始代码格式
         item = {
-            "code": code,
+            "code": raw_code,
             "name": row.get("名称", ""),
             "current_price": safe_float(row.get("最新价")),
             "open_price": safe_float(row.get("今开")),
